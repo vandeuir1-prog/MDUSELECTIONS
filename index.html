@@ -510,15 +510,21 @@ function setData(csv,statsText){
   render();
 }
 async function get(u){const live=/^https?:/.test(u);const r=await fetch(live?u+(u.includes("?")?"&":"?")+"_="+Date.now():u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.text()}
+let GOOD={csv:"",n:0,st:"",drops:0};
 async function load(){
   try{
-    const csv=await get(EL.csv),st=EL.stats&&!EL.stats.startsWith("PASTE")?await get(EL.stats).catch(()=>""):"";
-    setData(csv,st);
+    const csv=await get(EL.csv);
+    let st=EL.stats&&!EL.stats.startsWith("PASTE")?await get(EL.stats).catch(()=>""):"";
+    const n=parseCSV(csv).slice(1).filter(r=>r[0]&&r[0].trim()).length;
+    if(!st&&GOOD.st)st=GOOD.st;
+    if(EL.live&&GOOD.csv&&n<GOOD.n&&++GOOD.drops<10){setData(GOOD.csv,st||GOOD.st)}
+    else{GOOD={csv,n,st:st||GOOD.st,drops:0};setData(csv,st)}
     $("status").innerHTML=EL.live&&DATA.stats.status!=="final"?"<b>●</b> LIVE · updated "+new Date().toLocaleTimeString():"Final results";
   }catch(e){$("status").textContent="Couldn't load the results, retrying…"}
 }
 function start(){
   clearInterval(timer);DATA=null;sel="";zoomSt="";
+  GOOD={csv:"",n:0,st:"",drops:0};
   const y=location.hash.slice(1);EL=CONFIG.ELECTIONS.find(e=>String(e.year)===y)||CONFIG.ELECTIONS[CONFIG.ELECTIONS.length-1];
   $("years").innerHTML=CONFIG.ELECTIONS.slice().reverse().map(e=>`<a href="#${e.year}" class="${e===EL?"on":""}">${e.year}</a>`).join("");
   $("title").textContent=EL.year+" "+CONFIG.TITLE;
